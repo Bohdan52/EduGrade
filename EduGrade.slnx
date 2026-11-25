@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="EduGrade.App/EduGrade.App.csproj" />
+  <Project Path="EduGrade.Data/EduGrade.Data.csproj" />
+</Solution>
