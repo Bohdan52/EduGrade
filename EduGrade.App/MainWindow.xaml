@@ -1,12 +1,57 @@
 ﻿<Window x:Class="EduGrade.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:EduGrade.App"
-        mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
-    <Grid>
+        Title="Електронний журнал успішності" Height="600" Width="900">
+
+    <Grid Margin="10">
+        <!-- Визначаємо рядки -->
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Панель додавання студента -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
+            <TextBlock Text="ПІБ:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+            <TextBox x:Name="FullNameTextBox" Width="150" Margin="0,0,10,0"/>
+
+            <TextBlock Text="Група:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+            <TextBox x:Name="GroupNameTextBox" Width="100" Margin="0,0,10,0"/>
+
+            <Button Content="Додати студента" Click="AddStudent_Click" Padding="10,2"/>
+        </StackPanel>
+
+        <!--Панель видалення та оцінок -->
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
+            <Button Content="Видалити обраного студента" Click="DeleteStudent_Click" Padding="10,2" Margin="0,0,20,0"/>
+
+            <TextBlock Text="Предмет:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+            <TextBox x:Name="SubjectTextBox" Width="100" Margin="0,0,10,0"/>
+
+            <TextBlock Text="Оцінка:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+            <TextBox x:Name="GradeValueTextBox" Width="50" Margin="0,0,10,0"/>
+
+            <Button Content="Поставити оцінку" Click="AddGrade_Click" Padding="10,2"/>
+        </StackPanel>
+
+        <!-- Дві таблиці поруч -->
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1*"/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="1*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Таблиця студентів -->
+            <DataGrid Grid.Column="0" x:Name="StudentsGrid" 
+                      AutoGenerateColumns="True" IsReadOnly="True" 
+                      SelectionChanged="StudentsGrid_SelectionChanged"/>
+
+            <!-- Таблиця оцінок -->
+            <DataGrid Grid.Column="2" x:Name="GradesGrid" 
+                      AutoGenerateColumns="True" IsReadOnly="True"/>
+        </Grid>
 
     </Grid>
 </Window>
