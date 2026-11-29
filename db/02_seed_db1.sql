@@ -7,8 +7,10 @@ INSERT INTO dbo.Students (FullName, GroupId) VALUES
 (N'Петренко Петро',   1),
 (N'Сидоренко Оксана', 2);
 
-INSERT INTO dbo.Grades (StudentId, SubjectName, GradeValue) VALUES
-(1, N'КПЗ', 85),
-(1, N'Бази даних', 92),
-(3, N'КПЗ', 100);
+INSERT INTO dbo.Subjects (Name) VALUES (N'КПЗ'), (N'Бази даних'), (N'Програмування');
+
+INSERT INTO dbo.Grades (StudentId, SubjectId, GradeValue) VALUES
+(1, 1, 85),
+(1, 2, 92),
+(3, 1, 100);
 GO

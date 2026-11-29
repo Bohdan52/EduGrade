@@ -26,29 +26,45 @@ CREATE TABLE dbo.Students (
 );
 GO
 
+CREATE TABLE dbo.Subjects (
+    Id   INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Subjects PRIMARY KEY,
+    Name NVARCHAR(100) NOT NULL CONSTRAINT UQ_Subjects_Name UNIQUE
+);
+GO
+
 CREATE TABLE dbo.Grades (
-    Id          INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Grades PRIMARY KEY,
-    StudentId   INT          NOT NULL,
-    SubjectName NVARCHAR(50) NOT NULL,
-    GradeValue  INT          NOT NULL,
+    Id         INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Grades PRIMARY KEY,
+    StudentId  INT NOT NULL,
+    SubjectId  INT NOT NULL,
+    GradeValue INT NOT NULL,
     CONSTRAINT FK_Grades_Students FOREIGN KEY (StudentId)
         REFERENCES dbo.Students(Id) ON DELETE CASCADE,
+    CONSTRAINT FK_Grades_Subjects FOREIGN KEY (SubjectId)
+        REFERENCES dbo.Subjects(Id),
     CONSTRAINT CK_Grades_Value CHECK (GradeValue BETWEEN 0 AND 100)
 );
 GO
 
 CREATE OR ALTER PROCEDURE dbo.sp_AddGrade
-    @StudentId   INT,
-    @SubjectName NVARCHAR(50),
-    @GradeValue  INT
+    @StudentId  INT,
+    @SubjectId  INT,
+    @GradeValue INT
 AS
 BEGIN
     SET NOCOUNT ON;
 
-    IF EXISTS (SELECT 1 FROM dbo.Students WHERE Id = @StudentId)
-        INSERT INTO dbo.Grades (StudentId, SubjectName, GradeValue)
-        VALUES (@StudentId, @SubjectName, @GradeValue);
-    ELSE
+    IF NOT EXISTS (SELECT 1 FROM dbo.Students WHERE Id = @StudentId)
+    BEGIN
         RAISERROR(N'Студента з таким ID не існує!', 16, 1);
+        RETURN;
+    END
+    IF NOT EXISTS (SELECT 1 FROM dbo.Subjects WHERE Id = @SubjectId)
+    BEGIN
+        RAISERROR(N'Дисципліни з таким ID не існує!', 16, 1);
+        RETURN;
+    END
+
+    INSERT INTO dbo.Grades (StudentId, SubjectId, GradeValue)
+    VALUES (@StudentId, @SubjectId, @GradeValue);
 END
 GO

@@ -11,6 +11,7 @@ namespace EduGrade.App
         private readonly StudentRepository _students = new();
         private readonly StudentGroupRepository _groups = new();
         private readonly GradeRepository _grades = new();
+        private readonly SubjectRepository _subjects = new();
 
         public MainWindow()
         {
@@ -18,6 +19,7 @@ namespace EduGrade.App
             try
             {
                 LoadGroups();
+                LoadSubjects();
                 LoadStudents();
             }
             catch (SqlException ex)
@@ -31,6 +33,12 @@ namespace EduGrade.App
             var groups = _groups.GetAll();
             GroupComboBox.ItemsSource = groups;
             GroupComboBox.SelectedValue = selectGroupId ?? groups.FirstOrDefault()?.Id;
+        }
+        private void LoadSubjects(int? selectSubjectId = null)
+        {
+            var subjects = _subjects.GetAll();
+            SubjectComboBox.ItemsSource = subjects;
+            SubjectComboBox.SelectedValue = selectSubjectId ?? subjects.FirstOrDefault()?.Id;
         }
 
         private void LoadStudents()
@@ -88,6 +96,30 @@ namespace EduGrade.App
                 MessageBox.Show("Помилка БД: " + ex.Message);
             }
         }
+        private void AddSubject_Click(object sender, RoutedEventArgs e)
+        {
+            string name = NewSubjectTextBox.Text.Trim();
+            if (name.Length == 0)
+            {
+                MessageBox.Show("Введіть назву дисципліни!");
+                return;
+            }
+
+            try
+            {
+                int newId = _subjects.Add(name);
+                NewSubjectTextBox.Clear();
+                LoadSubjects(newId);
+            }
+            catch (SqlException ex) when (ex.Number is 2627 or 2601)
+            {
+                MessageBox.Show("Така дисципліна вже існує!");
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show("Помилка БД: " + ex.Message);
+            }
+        }
 
         private void DeleteStudent_Click(object sender, RoutedEventArgs e)
         {
@@ -121,10 +153,9 @@ namespace EduGrade.App
                 return;
             }
 
-            string subject = SubjectTextBox.Text.Trim();
-            if (subject.Length == 0)
+            if (SubjectComboBox.SelectedValue is not int subjectId)
             {
-                MessageBox.Show("Введіть назву предмета!");
+                MessageBox.Show("Виберіть дисципліну!");
                 return;
             }
             if (!int.TryParse(GradeValueTextBox.Text, out int gradeValue) || gradeValue < 0 || gradeValue > 100)
@@ -135,8 +166,7 @@ namespace EduGrade.App
 
             try
             {
-                _grades.AddGrade(student.Id, subject, gradeValue);
-                SubjectTextBox.Clear();
+                _grades.AddGrade(student.Id, subjectId, gradeValue);
                 GradeValueTextBox.Clear();
                 GradesGrid.ItemsSource = _grades.GetGradesByStudent(student.Id);
             }
@@ -149,9 +179,65 @@ namespace EduGrade.App
         private void StudentsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (StudentsGrid.SelectedItem is Student student)
+            {
+                FullNameTextBox.Text = student.FullName;
+                GroupComboBox.SelectedValue = student.GroupId;
                 GradesGrid.ItemsSource = _grades.GetGradesByStudent(student.Id);
+            }
             else
+            {
                 GradesGrid.ItemsSource = null;
+            }
+        }
+        private void UpdateStudent_Click(object sender, RoutedEventArgs e)
+        {
+            if (StudentsGrid.SelectedItem is not Student student)
+            {
+                MessageBox.Show("Виберіть студента в таблиці!");
+                return;
+            }
+
+            string fullName = FullNameTextBox.Text.Trim();
+            if (fullName.Length == 0)
+            {
+                MessageBox.Show("Введіть ПІБ студента!");
+                return;
+            }
+            if (GroupComboBox.SelectedValue is not int groupId)
+            {
+                MessageBox.Show("Виберіть групу!");
+                return;
+            }
+
+            try
+            {
+                _students.UpdateStudent(student.Id, fullName, groupId);
+                FullNameTextBox.Clear();
+                LoadStudents();
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show("Помилка БД: " + ex.Message);
+            }
+        }
+
+        private void DeleteGrade_Click(object sender, RoutedEventArgs e)
+        {
+            if (GradesGrid.SelectedItem is not Grade grade)
+            {
+                MessageBox.Show("Виберіть оцінку в таблиці!");
+                return;
+            }
+
+            try
+            {
+                _grades.DeleteGrade(grade.Id);
+                GradesGrid.ItemsSource = _grades.GetGradesByStudent(grade.StudentId);
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show("Помилка БД: " + ex.Message);
+            }
         }
     }
 }

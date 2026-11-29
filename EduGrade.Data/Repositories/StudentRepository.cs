@@ -55,5 +55,18 @@ namespace EduGrade.Data.Repositories
                 command.ExecuteNonQuery();
             }
         }
+        public void UpdateStudent(int id, string fullName, int groupId)
+        {
+            using (var connection = DBHelper.GetConnection())
+            {
+                connection.Open();
+                var command = new SqlCommand(
+                    "UPDATE Students SET FullName = @FullName, GroupId = @GroupId WHERE Id = @Id", connection);
+                command.Parameters.AddWithValue("@FullName", fullName);
+                command.Parameters.AddWithValue("@GroupId", groupId);
+                command.Parameters.AddWithValue("@Id", id);
+                command.ExecuteNonQuery();
+            }
+        }
     }
 }
