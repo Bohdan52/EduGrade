@@ -64,7 +64,10 @@
 
             <GroupBox Grid.Column="0" Header="Нова група" Margin="0,0,6,0">
                 <DockPanel>
-                    <Button DockPanel.Dock="Right" Content="Додати групу" Click="AddGroup_Click" Margin="8,0,0,0"/>
+                    <Button DockPanel.Dock="Right" Content="Група + студент" Click="AddGroupWithStudent_Click"
+            Margin="0,0,0,0"
+            ToolTip="Створює групу й першого студента (береться з поля ПІБ у блоці «Студенти»)"/>
+                    <Button DockPanel.Dock="Right" Content="Додати групу" Click="AddGroup_Click" Margin="8,0,8,0"/>
                     <TextBox x:Name="NewGroupTextBox"/>
                 </DockPanel>
             </GroupBox>

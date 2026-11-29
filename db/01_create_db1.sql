@@ -68,3 +68,31 @@ BEGIN
     VALUES (@StudentId, @SubjectId, @GradeValue);
 END
 GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_AddGroupWithStudent
+    @GroupName NVARCHAR(50),
+    @FullName  NVARCHAR(100),
+    @GroupId   INT OUTPUT,
+    @StudentId INT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        INSERT INTO dbo.StudentGroups (Name) VALUES (@GroupName);
+        SET @GroupId = SCOPE_IDENTITY();
+
+        INSERT INTO dbo.Students (FullName, GroupId) VALUES (@FullName, @GroupId);
+        SET @StudentId = SCOPE_IDENTITY();
+
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO

@@ -224,5 +224,45 @@ namespace EduGrade.Tests
             var ex = Assert.Throws<SqlException>(() => _grades.AddGrade(studentId, -1, 50));
             Assert.Contains("Дисципліни", ex.Message);
         }
+        // ---------- процедура на дві таблиці ----------
+
+        [Fact]
+        public void AddGroupWithStudent_CreatesBothRows()
+        {
+            string groupName = NextName("G");
+            string studentName = NextName("Student");
+
+            var (groupId, studentId) = _students.AddGroupWithStudent(groupName, studentName);
+            _groupIds.Add(groupId);
+            _studentIds.Add(studentId);
+
+            Assert.Contains(_groups.GetAll(), g => g.Id == groupId && g.Name == groupName);
+            var student = _students.GetAllStudents().Single(s => s.Id == studentId);
+            Assert.Equal(studentName, student.FullName);
+            Assert.Equal(groupId, student.GroupId);
+        }
+
+        [Fact]
+        public void AddGroupWithStudent_DuplicateGroup_CreatesNothing()
+        {
+            string groupName = NextName("G");
+            _groupIds.Add(_groups.Add(groupName));
+            string studentName = NextName("Student");
+
+            var ex = Assert.Throws<SqlException>(() => _students.AddGroupWithStudent(groupName, studentName));
+
+            Assert.True(ex.Number is 2627 or 2601);
+            Assert.DoesNotContain(_students.GetAllStudents(), s => s.FullName == studentName);
+        }
+
+        [Fact]
+        public void AddGroupWithStudent_InvalidStudent_RollsBackGroup()
+        {
+            string groupName = NextName("G");
+
+            Assert.Throws<SqlException>(() => _students.AddGroupWithStudent(groupName, null));
+
+            Assert.DoesNotContain(_groups.GetAll(), g => g.Name == groupName);
+        }
     }
 }

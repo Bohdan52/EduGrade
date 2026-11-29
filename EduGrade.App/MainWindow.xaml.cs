@@ -239,5 +239,37 @@ namespace EduGrade.App
                 MessageBox.Show("Помилка БД: " + ex.Message);
             }
         }
+        private void AddGroupWithStudent_Click(object sender, RoutedEventArgs e)
+        {
+            string groupName = NewGroupTextBox.Text.Trim();
+            string fullName = FullNameTextBox.Text.Trim();
+            if (groupName.Length == 0)
+            {
+                MessageBox.Show("Введіть назву нової групи!");
+                return;
+            }
+            if (fullName.Length == 0)
+            {
+                MessageBox.Show("Введіть ПІБ першого студента (поле «ПІБ» у блоці «Студенти»)!");
+                return;
+            }
+
+            try
+            {
+                var (groupId, _) = _students.AddGroupWithStudent(groupName, fullName);
+                NewGroupTextBox.Clear();
+                FullNameTextBox.Clear();
+                LoadGroups(groupId);
+                LoadStudents();
+            }
+            catch (SqlException ex) when (ex.Number is 2627 or 2601)
+            {
+                MessageBox.Show("Така група вже існує!");
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show("Помилка БД: " + ex.Message);
+            }
+        }
     }
 }

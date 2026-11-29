@@ -1,5 +1,6 @@
 ﻿using EduGrade.Data.Models;
 using Microsoft.Data.SqlClient;
+using System.Data;
 
 namespace EduGrade.Data.Repositories
 {
@@ -66,6 +67,27 @@ namespace EduGrade.Data.Repositories
                 command.Parameters.AddWithValue("@GroupId", groupId);
                 command.Parameters.AddWithValue("@Id", id);
                 command.ExecuteNonQuery();
+            }
+        }
+        public (int GroupId, int StudentId) AddGroupWithStudent(string groupName, string? fullName)
+        {
+            using (var connection = DBHelper.GetConnection())
+            {
+                connection.Open();
+                var command = new SqlCommand("sp_AddGroupWithStudent", connection)
+                {
+                    CommandType = CommandType.StoredProcedure
+                };
+                command.Parameters.AddWithValue("@GroupName", groupName);
+                command.Parameters.AddWithValue("@FullName", (object?)fullName ?? DBNull.Value);
+
+                var groupId = new SqlParameter("@GroupId", SqlDbType.Int) { Direction = ParameterDirection.Output };
+                var studentId = new SqlParameter("@StudentId", SqlDbType.Int) { Direction = ParameterDirection.Output };
+                command.Parameters.Add(groupId);
+                command.Parameters.Add(studentId);
+
+                command.ExecuteNonQuery();
+                return ((int)groupId.Value, (int)studentId.Value);
             }
         }
     }
