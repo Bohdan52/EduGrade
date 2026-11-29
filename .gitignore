@@ -364,3 +364,6 @@ FodyWeavers.xsd
 
 .idea/
 GradeReport.html
+config.properties
+output/
+target/

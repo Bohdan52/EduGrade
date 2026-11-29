@@ -1,75 +1,116 @@
 package org.example;
 
-import java.awt.Desktop;
-import java.io.File;
-import java.io.FileWriter;
-import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
+import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
 
-public class ReportGenerator {
 
-    public static void main(String[] args) {
-        // Рядок підключення до БД №2 (використовуємо Windows Authentication)
-        // Використовуйте порт, який ви побачили в IPAll
-        String connectionUrl = "jdbc:sqlserver://localhost:1433;databaseName=EduGrade_DB2;user=sa;password=Student123;encrypt=true;trustServerCertificate=true;";
-        // Назва файлу, який ми створимо
-        String fileName = "GradeReport.html";
+final class ReportGenerator {
 
-        try (Connection connection = DriverManager.getConnection(connectionUrl);
-             Statement statement = connection.createStatement();
-             FileWriter writer = new FileWriter(fileName)) {
+    record Report(int number, String title, String sql, List<String> headers) {}
 
-            System.out.println("Підключення до БД №2 успішне! Генерація звіту...");
+    static final List<Report> REPORTS = List.of(
+            new Report(1, "Успішність студентів",
+                    "SELECT StudentId, FullName, GroupName, AverageGrade "
+                            + "FROM Report_StudentPerformance ORDER BY GroupName, FullName",
+                    List.of("ID", "ПІБ", "Група", "Середній бал")),
 
-            // Починаємо формувати HTML-сторінку
-            writer.write("<html><head><meta charset='UTF-8'>");
-            writer.write("<style>table {border-collapse: collapse; width: 50%; margin: 20px auto;} th, td {border: 1px solid black; padding: 8px; text-align: left;} th {background-color: #f2f2f2;}</style>");
-            writer.write("<title>Звіт успішності</title></head><body>");
+            new Report(2, "Статистика за дисциплінами",
+                    "SELECT SubjectName, TotalGrades, AverageGrade "
+                            + "FROM Report_SubjectStats ORDER BY SubjectName",
+                    List.of("Дисципліна", "Кількість оцінок", "Середній бал")),
 
-            writer.write("<h2 style='text-align:center;'>Звіт: Успішність студентів</h2>");
-            writer.write("<table>");
-            writer.write("<tr><th>ID</th><th>ПІБ</th><th>Група</th><th>Середній бал</th></tr>");
+            new Report(3, "Рейтинг студентів за середнім балом",
+                    "SELECT ROW_NUMBER() OVER (ORDER BY AverageGrade DESC, FullName) AS Place, "
+                            + "FullName, GroupName, AverageGrade "
+                            + "FROM Report_StudentPerformance WHERE AverageGrade IS NOT NULL "
+                            + "ORDER BY Place",
+                    List.of("Місце", "ПІБ", "Група", "Середній бал"))
+    );
 
-            // Виконуємо SQL-запит до БД №2
-            String sql = "SELECT StudentId, FullName, GroupName, AverageGrade FROM Report_StudentPerformance";
-            ResultSet rs = statement.executeQuery(sql);
 
-            // Проходимося по кожному рядку з бази і додаємо його в таблицю
+    static String format(Object value) {
+        if (value == null) return "—";
+        if (value instanceof BigDecimal d) return d.setScale(2, RoundingMode.HALF_UP).toPlainString();
+        return value.toString();
+    }
+
+    static Path generate(Connection connection, Report report, Path outputDir)
+            throws SQLException, java.io.IOException {
+
+        StringBuilder html = new StringBuilder();
+        html.append("<!DOCTYPE html><html lang='uk'><head><meta charset='UTF-8'>")
+                .append("<title>").append(escape(report.title())).append("</title>")
+                .append("<style>")
+                .append("body{font-family:Segoe UI,Arial,sans-serif;margin:30px;}")
+                .append("h2{text-align:center;margin-bottom:4px;}")
+                .append(".meta{text-align:center;color:#666;margin-bottom:20px;}")
+                .append("table{border-collapse:collapse;width:70%;margin:0 auto;}")
+                .append("th,td{border:1px solid #444;padding:8px;text-align:left;}")
+                .append("th{background:#f2f2f2;}")
+                .append("td.num{text-align:right;}")
+                .append("@media print{button{display:none;}}")
+                .append("</style></head><body>")
+                .append("<h2>Звіт ").append(report.number()).append(": ")
+                .append(escape(report.title())).append("</h2>")
+                .append("<div class='meta'>Сформовано: ")
+                .append(LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")))
+                .append(" &nbsp; <button onclick='window.print()'>Друк</button></div>")
+                .append("<table><tr>");
+
+        for (String header : report.headers()) {
+            html.append("<th>").append(escape(header)).append("</th>");
+        }
+        html.append("</tr>");
+
+        int rows = 0;
+        try (Statement statement = connection.createStatement();
+             ResultSet rs = statement.executeQuery(report.sql())) {
+
+            ResultSetMetaData meta = rs.getMetaData();
+            int columns = meta.getColumnCount();
+
             while (rs.next()) {
-                int id = rs.getInt("StudentId");
-                String name = rs.getString("FullName");
-                String group = rs.getString("GroupName");
-                double avgGrade = rs.getDouble("AverageGrade");
-
-                writer.write("<tr>");
-                writer.write("<td>" + id + "</td>");
-                writer.write("<td>" + name + "</td>");
-                writer.write("<td>" + group + "</td>");
-                writer.write("<td>" + avgGrade + "</td>");
-                writer.write("</tr>");
+                html.append("<tr>");
+                for (int i = 1; i <= columns; i++) {
+                    Object value = rs.getObject(i);
+                    boolean numeric = value instanceof Number;
+                    html.append(numeric ? "<td class='num'>" : "<td>")
+                            .append(escape(format(value)))
+                            .append("</td>");
+                }
+                html.append("</tr>");
+                rows++;
             }
-
-            // Закриваємо HTML-теги
-            writer.write("</table></body></html>");
-
-            System.out.println("Звіт успішно згенеровано у файлі " + fileName);
-
-        } catch (Exception e) {
-            System.out.println("Помилка: " + e.getMessage());
-            e.printStackTrace();
         }
 
-        // Відкриваємо згенерований файл у браузері за замовчуванням
-        try {
-            File htmlFile = new File(fileName);
-            if (htmlFile.exists()) {
-                Desktop.getDesktop().browse(htmlFile.toURI());
-            }
-        } catch (IOException e) {
-            System.out.println("Не вдалося відкрити браузер автоматично.");
+        if (rows == 0) {
+            html.append("<tr><td colspan='").append(report.headers().size())
+                    .append("' style='text-align:center;color:#888'>Немає даних</td></tr>");
         }
+        html.append("</table></body></html>");
+
+        Files.createDirectories(outputDir);
+        Path file = outputDir.resolve("report_" + report.number() + ".html");
+        Files.writeString(file, html.toString(), StandardCharsets.UTF_8);
+        return file;
+    }
+
+    static String escape(String text) {
+        return text.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
     }
 }
