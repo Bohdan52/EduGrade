@@ -1,9 +1,11 @@
 USE EduGrade_DB1;
 GO
-INSERT INTO dbo.Students (FullName, GroupName) VALUES
-(N'Іваненко Іван',    N'ІПЗ-31'),
-(N'Петренко Петро',   N'ІПЗ-31'),
-(N'Сидоренко Оксана', N'ІПЗ-32');
+INSERT INTO dbo.StudentGroups (Name) VALUES (N'ІПЗ-31'), (N'ІПЗ-32');
+
+INSERT INTO dbo.Students (FullName, GroupId) VALUES
+(N'Іваненко Іван',    1),
+(N'Петренко Петро',   1),
+(N'Сидоренко Оксана', 2);
 
 INSERT INTO dbo.Grades (StudentId, SubjectName, GradeValue) VALUES
 (1, N'КПЗ', 85),

@@ -17,9 +17,14 @@
             <TextBox x:Name="FullNameTextBox" Width="150" Margin="0,0,10,0"/>
 
             <TextBlock Text="Група:" VerticalAlignment="Center" Margin="0,0,5,0"/>
-            <TextBox x:Name="GroupNameTextBox" Width="100" Margin="0,0,10,0"/>
+            <ComboBox x:Name="GroupComboBox" Width="100" Margin="0,0,10,0"
+              DisplayMemberPath="Name" SelectedValuePath="Id"/>
 
             <Button Content="Додати студента" Click="AddStudent_Click" Padding="10,2"/>
+
+            <TextBlock Text="Нова група:" VerticalAlignment="Center" Margin="30,0,5,0"/>
+            <TextBox x:Name="NewGroupTextBox" Width="90" Margin="0,0,10,0"/>
+            <Button Content="Додати групу" Click="AddGroup_Click" Padding="10,2"/>
         </StackPanel>
 
         <!--Панель видалення та оцінок -->
@@ -44,9 +49,14 @@
             </Grid.ColumnDefinitions>
 
             <!-- Таблиця студентів -->
-            <DataGrid Grid.Column="0" x:Name="StudentsGrid" 
-                      AutoGenerateColumns="True" IsReadOnly="True" 
-                      SelectionChanged="StudentsGrid_SelectionChanged"/>
+            <DataGrid Grid.Column="0" x:Name="StudentsGrid"
+          AutoGenerateColumns="False" IsReadOnly="True"
+          SelectionChanged="StudentsGrid_SelectionChanged">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="ПІБ" Binding="{Binding FullName}" Width="2*"/>
+                    <DataGridTextColumn Header="Група" Binding="{Binding GroupName}" Width="*"/>
+                </DataGrid.Columns>
+            </DataGrid>
 
             <!-- Таблиця оцінок -->
             <DataGrid Grid.Column="2" x:Name="GradesGrid" 

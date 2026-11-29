@@ -1,6 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using EduGrade.Data.Models;
+﻿using EduGrade.Data.Models;
 using Microsoft.Data.SqlClient;
 
 namespace EduGrade.Data.Repositories
@@ -13,35 +11,40 @@ namespace EduGrade.Data.Repositories
             using (var connection = DBHelper.GetConnection())
             {
                 connection.Open();
-                var command = new SqlCommand("SELECT Id, FullName, GroupName FROM Students", connection);
+                var command = new SqlCommand(
+                    @"SELECT s.Id, s.FullName, s.GroupId, g.Name
+                      FROM Students s
+                      JOIN StudentGroups g ON g.Id = s.GroupId
+                      ORDER BY g.Name, s.FullName", connection);
                 using (var reader = command.ExecuteReader())
                 {
                     while (reader.Read())
                     {
-                        var student = new Student
+                        students.Add(new Student
                         {
                             Id = reader.GetInt32(0),
                             FullName = reader.GetString(1),
-                            GroupName = reader.GetString(2)
-                        };
-                        students.Add(student);
+                            GroupId = reader.GetInt32(2),
+                            GroupName = reader.GetString(3)
+                        });
                     }
                 }
             }
             return students;
         }
-        
-        public void AddStudent(string fullName, string groupName)
+
+        public void AddStudent(string fullName, int groupId)
         {
             using (var connection = DBHelper.GetConnection())
             {
                 connection.Open();
-                var command = new SqlCommand("INSERT INTO Students (FullName, GroupName) VALUES (@FullName, @GroupName)", connection);
+                var command = new SqlCommand("INSERT INTO Students (FullName, GroupId) VALUES (@FullName, @GroupId)", connection);
                 command.Parameters.AddWithValue("@FullName", fullName);
-                command.Parameters.AddWithValue("@GroupName", groupName);
+                command.Parameters.AddWithValue("@GroupId", groupId);
                 command.ExecuteNonQuery();
             }
         }
+
         public void DeleteStudent(int studentId)
         {
             using (var connection = DBHelper.GetConnection())

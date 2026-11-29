@@ -1,106 +1,157 @@
-﻿using System.Text;
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
+using EduGrade.Data.Models;
 using EduGrade.Data.Repositories;
+using Microsoft.Data.SqlClient;
 
-namespace EduGrade.App  
+namespace EduGrade.App
 {
     public partial class MainWindow : Window
     {
+        private readonly StudentRepository _students = new();
+        private readonly StudentGroupRepository _groups = new();
+        private readonly GradeRepository _grades = new();
+
         public MainWindow()
         {
             InitializeComponent();
-
-            var repo = new StudentRepository();
-            var students = repo.GetAllStudents();
-
-            StudentsGrid.ItemsSource = students;
-        }
-        private void AddStudent_Click(object sender, RoutedEventArgs e)
-        {
-            string fullName = FullNameTextBox.Text;
-            string groupName = GroupNameTextBox.Text;
-
-            if (string.IsNullOrWhiteSpace(fullName) || string.IsNullOrWhiteSpace(groupName))
+            try
             {
-                MessageBox.Show("Будь ласка, заповніть усі поля!");
+                LoadGroups();
+                LoadStudents();
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show("Не вдалося підключитися до бази даних: " + ex.Message);
+            }
+        }
+
+        private void LoadGroups(int? selectGroupId = null)
+        {
+            var groups = _groups.GetAll();
+            GroupComboBox.ItemsSource = groups;
+            GroupComboBox.SelectedValue = selectGroupId ?? groups.FirstOrDefault()?.Id;
+        }
+
+        private void LoadStudents()
+        {
+            StudentsGrid.ItemsSource = _students.GetAllStudents();
+        }
+
+        private void AddGroup_Click(object sender, RoutedEventArgs e)
+        {
+            string name = NewGroupTextBox.Text.Trim();
+            if (name.Length == 0)
+            {
+                MessageBox.Show("Введіть назву групи!");
                 return;
             }
 
-            var repo = new StudentRepository();
-            repo.AddStudent(fullName, groupName);
-
-            FullNameTextBox.Clear();
-            GroupNameTextBox.Clear();
-
-            StudentsGrid.ItemsSource = repo.GetAllStudents();
+            try
+            {
+                int newId = _groups.Add(name);
+                NewGroupTextBox.Clear();
+                LoadGroups(newId);
+            }
+            catch (SqlException ex) when (ex.Number is 2627 or 2601)
+            {
+                MessageBox.Show("Така група вже існує!");
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show("Помилка БД: " + ex.Message);
+            }
         }
+
+        private void AddStudent_Click(object sender, RoutedEventArgs e)
+        {
+            string fullName = FullNameTextBox.Text.Trim();
+            if (fullName.Length == 0)
+            {
+                MessageBox.Show("Введіть ПІБ студента!");
+                return;
+            }
+            if (GroupComboBox.SelectedValue is not int groupId)
+            {
+                MessageBox.Show("Виберіть групу!");
+                return;
+            }
+
+            try
+            {
+                _students.AddStudent(fullName, groupId);
+                FullNameTextBox.Clear();
+                LoadStudents();
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show("Помилка БД: " + ex.Message);
+            }
+        }
+
         private void DeleteStudent_Click(object sender, RoutedEventArgs e)
         {
-            var selectedStudent = StudentsGrid.SelectedItem as EduGrade.Data.Models.Student;
-
-            if (selectedStudent == null)
+            if (StudentsGrid.SelectedItem is not Student student)
             {
                 MessageBox.Show("Будь ласка, виберіть студента в таблиці!");
                 return;
             }
 
-            var repo = new StudentRepository();
-            repo.DeleteStudent(selectedStudent.Id);
+            var answer = MessageBox.Show(
+                $"Видалити студента «{student.FullName}» разом з усіма його оцінками?",
+                "Підтвердження", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer != MessageBoxResult.Yes) return;
 
-            StudentsGrid.ItemsSource = repo.GetAllStudents();
+            try
+            {
+                _students.DeleteStudent(student.Id);
+                LoadStudents();
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show("Помилка БД: " + ex.Message);
+            }
         }
+
         private void AddGrade_Click(object sender, RoutedEventArgs e)
         {
-            var selectedStudent = StudentsGrid.SelectedItem as EduGrade.Data.Models.Student;
-            if (selectedStudent == null)
+            if (StudentsGrid.SelectedItem is not Student student)
             {
                 MessageBox.Show("Спочатку виберіть студента в таблиці!");
                 return;
             }
 
-            string subject = SubjectTextBox.Text;
-            if (!int.TryParse(GradeValueTextBox.Text, out int gradeValue))
+            string subject = SubjectTextBox.Text.Trim();
+            if (subject.Length == 0)
             {
-                MessageBox.Show("Оцінка має бути числом!");
+                MessageBox.Show("Введіть назву предмета!");
+                return;
+            }
+            if (!int.TryParse(GradeValueTextBox.Text, out int gradeValue) || gradeValue < 0 || gradeValue > 100)
+            {
+                MessageBox.Show("Оцінка має бути цілим числом від 0 до 100!");
                 return;
             }
 
-            var repo = new GradeRepository();
             try
             {
-                repo.AddGrade(selectedStudent.Id, subject, gradeValue);
-                MessageBox.Show("Оцінку успішно додано!");
-
+                _grades.AddGrade(student.Id, subject, gradeValue);
                 SubjectTextBox.Clear();
                 GradeValueTextBox.Clear();
-                GradesGrid.ItemsSource = repo.GetGradesByStudent(selectedStudent.Id);
+                GradesGrid.ItemsSource = _grades.GetGradesByStudent(student.Id);
             }
-            catch (Microsoft.Data.SqlClient.SqlException ex)
+            catch (SqlException ex)
             {
                 MessageBox.Show("Помилка БД: " + ex.Message);
             }
         }
-        private void StudentsGrid_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
-        {
-            var selectedStudent = StudentsGrid.SelectedItem as EduGrade.Data.Models.Student;
 
-            if (selectedStudent != null)
-            {
-                var repo = new GradeRepository();
-                GradesGrid.ItemsSource = repo.GetGradesByStudent(selectedStudent.Id);
-            }
+        private void StudentsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (StudentsGrid.SelectedItem is Student student)
+                GradesGrid.ItemsSource = _grades.GetGradesByStudent(student.Id);
             else
-            {
                 GradesGrid.ItemsSource = null;
-            }
         }
     }
 }

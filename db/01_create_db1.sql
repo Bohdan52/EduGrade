@@ -11,10 +11,18 @@ GO
 USE EduGrade_DB1;
 GO
 
+CREATE TABLE dbo.StudentGroups (
+    Id   INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_StudentGroups PRIMARY KEY,
+    Name NVARCHAR(50) NOT NULL CONSTRAINT UQ_StudentGroups_Name UNIQUE
+);
+GO
+
 CREATE TABLE dbo.Students (
-    Id        INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Students PRIMARY KEY,
-    FullName  NVARCHAR(100) NOT NULL,
-    GroupName NVARCHAR(50)  NOT NULL
+    Id       INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Students PRIMARY KEY,
+    FullName NVARCHAR(100) NOT NULL,
+    GroupId  INT NOT NULL,
+    CONSTRAINT FK_Students_StudentGroups FOREIGN KEY (GroupId)
+    REFERENCES dbo.StudentGroups(Id)          
 );
 GO
 
