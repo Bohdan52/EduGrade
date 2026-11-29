@@ -10,7 +10,7 @@ using System.Windows.Navigation;
 using System.Windows.Shapes;
 using EduGrade.Data.Repositories;
 
-namespace EduGrade.App
+namespace EduGrade.App  
 {
     public partial class MainWindow : Window
     {
