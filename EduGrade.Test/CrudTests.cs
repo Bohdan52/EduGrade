@@ -1,0 +1,228 @@
+﻿using EduGrade.Data.Models;
+using EduGrade.Data.Repositories;
+using Microsoft.Data.SqlClient;
+using Xunit;
+
+namespace EduGrade.Tests
+{
+    public class CrudTests : IDisposable
+    {
+        private readonly StudentGroupRepository _groups = new();
+        private readonly StudentRepository _students = new();
+        private readonly SubjectRepository _subjects = new();
+        private readonly GradeRepository _grades = new();
+
+        private readonly string _tag = Guid.NewGuid().ToString("N")[..8];
+        private int _counter;
+
+        private readonly List<int> _groupIds = new();
+        private readonly List<int> _subjectIds = new();
+        private readonly List<int> _studentIds = new();
+
+        // ---------- допоміжні методи ----------
+
+        private string NextName(string prefix) => $"{prefix}_{_tag}_{++_counter}";
+
+        private int NewGroup()
+        {
+            int id = _groups.Add(NextName("G"));
+            _groupIds.Add(id);
+            return id;
+        }
+
+        private int NewSubject()
+        {
+            int id = _subjects.Add(NextName("S"));
+            _subjectIds.Add(id);
+            return id;
+        }
+
+        private int NewStudent(int groupId)
+        {
+            string name = NextName("Student");
+            _students.AddStudent(name, groupId);
+            int id = _students.GetAllStudents().Single(s => s.FullName == name).Id;
+            _studentIds.Add(id);
+            return id;
+        }
+
+        /// <summary>Прибирає тестові дані: спочатку студенти (оцінки видаляються каскадно), потім дисципліни й групи.</summary>
+        public void Dispose()
+        {
+            foreach (var id in _studentIds) _students.DeleteStudent(id);
+            foreach (var id in _subjectIds) _subjects.Delete(id);
+            foreach (var id in _groupIds) _groups.Delete(id);
+        }
+
+        // ---------- групи ----------
+
+        [Fact]
+        public void Group_Add_Update_Delete()
+        {
+            int id = NewGroup();
+            Assert.Contains(_groups.GetAll(), g => g.Id == id);
+
+            string newName = NextName("Renamed");
+            _groups.Update(id, newName);
+            Assert.Equal(newName, _groups.GetAll().Single(g => g.Id == id).Name);
+
+            _groups.Delete(id);
+            Assert.DoesNotContain(_groups.GetAll(), g => g.Id == id);
+        }
+
+        [Fact]
+        public void Group_DuplicateName_ViolatesUnique()
+        {
+            string name = NextName("Dup");
+            _groupIds.Add(_groups.Add(name));
+
+            var ex = Assert.Throws<SqlException>(() => _groups.Add(name));
+            Assert.True(ex.Number is 2627 or 2601);
+        }
+
+        [Fact]
+        public void Group_WithStudents_CannotBeDeleted()
+        {
+            int groupId = NewGroup();
+            NewStudent(groupId);
+
+            var ex = Assert.Throws<SqlException>(() => _groups.Delete(groupId));
+            Assert.Equal(547, ex.Number);  
+        }
+
+        // ---------- дисципліни ----------
+
+        [Fact]
+        public void Subject_Add_Update_Delete()
+        {
+            int id = NewSubject();
+            Assert.Contains(_subjects.GetAll(), s => s.Id == id);
+
+            string newName = NextName("Renamed");
+            _subjects.Update(id, newName);
+            Assert.Equal(newName, _subjects.GetAll().Single(s => s.Id == id).Name);
+
+            _subjects.Delete(id);
+            Assert.DoesNotContain(_subjects.GetAll(), s => s.Id == id);
+        }
+
+        [Fact]
+        public void Subject_WithGrades_CannotBeDeleted()
+        {
+            int studentId = NewStudent(NewGroup());
+            int subjectId = NewSubject();
+            _grades.AddGrade(studentId, subjectId, 90);
+
+            var ex = Assert.Throws<SqlException>(() => _subjects.Delete(subjectId));
+            Assert.Equal(547, ex.Number);
+        }
+
+        // ---------- студенти ----------
+
+        [Fact]
+        public void Student_Add_Update_Delete()
+        {
+            int groupA = NewGroup();
+            int groupB = NewGroup();
+            int id = NewStudent(groupA);
+
+            string newName = NextName("Updated");
+            _students.UpdateStudent(id, newName, groupB);
+
+            var student = _students.GetAllStudents().Single(s => s.Id == id);
+            Assert.Equal(newName, student.FullName);
+            Assert.Equal(groupB, student.GroupId);
+
+            _students.DeleteStudent(id);
+            Assert.DoesNotContain(_students.GetAllStudents(), s => s.Id == id);
+        }
+
+        [Fact]
+        public void Student_Add_WithUnknownGroup_ViolatesForeignKey()
+        {
+            var ex = Assert.Throws<SqlException>(() => _students.AddStudent(NextName("X"), -1));
+            Assert.Equal(547, ex.Number);
+        }
+
+        [Fact]
+        public void Student_Delete_RemovesGradesCascade()
+        {
+            int studentId = NewStudent(NewGroup());
+            int subjectId = NewSubject();
+            _grades.AddGrade(studentId, subjectId, 80);
+            Assert.Single(_grades.GetGradesByStudent(studentId));
+
+            _students.DeleteStudent(studentId);
+
+            Assert.Empty(_grades.GetGradesByStudent(studentId));
+        }
+
+        // ---------- оцінки ----------
+
+        [Fact]
+        public void Grade_Add_Update_Delete()
+        {
+            int studentId = NewStudent(NewGroup());
+            int subjectA = NewSubject();
+            int subjectB = NewSubject();
+
+            _grades.AddGrade(studentId, subjectA, 70);
+            Grade grade = _grades.GetGradesByStudent(studentId).Single();
+            Assert.Equal(subjectA, grade.SubjectId);
+            Assert.Equal(70, grade.GradeValue);
+
+            _grades.UpdateGrade(grade.Id, subjectB, 95);
+            grade = _grades.GetGradesByStudent(studentId).Single();
+            Assert.Equal(subjectB, grade.SubjectId);
+            Assert.Equal(95, grade.GradeValue);
+
+            _grades.DeleteGrade(grade.Id);
+            Assert.Empty(_grades.GetGradesByStudent(studentId));
+        }
+
+        [Theory]
+        [InlineData(-1)]
+        [InlineData(101)]
+        public void Grade_OutOfRange_ViolatesCheck(int value)
+        {
+            int studentId = NewStudent(NewGroup());
+            int subjectId = NewSubject();
+
+            var ex = Assert.Throws<SqlException>(() => _grades.AddGrade(studentId, subjectId, value));
+            Assert.Equal(547, ex.Number); 
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(100)]
+        public void Grade_Boundaries_AreAccepted(int value)
+        {
+            int studentId = NewStudent(NewGroup());
+            int subjectId = NewSubject();
+
+            _grades.AddGrade(studentId, subjectId, value);
+
+            Assert.Equal(value, _grades.GetGradesByStudent(studentId).Single().GradeValue);
+        }
+
+        // ---------- збережена процедура ----------
+
+        [Fact]
+        public void AddGrade_UnknownStudent_RaisesError()
+        {
+            int subjectId = NewSubject();
+
+            var ex = Assert.Throws<SqlException>(() => _grades.AddGrade(-1, subjectId, 50));
+            Assert.Contains("Студента", ex.Message);
+        }
+
+        [Fact]
+        public void AddGrade_UnknownSubject_RaisesError()
+        {
+            int studentId = NewStudent(NewGroup());
+
+            var ex = Assert.Throws<SqlException>(() => _grades.AddGrade(studentId, -1, 50));
+            Assert.Contains("Дисципліни", ex.Message);
+        }
+    }
+}
