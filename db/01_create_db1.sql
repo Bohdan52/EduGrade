@@ -32,6 +32,22 @@ CREATE TABLE dbo.Subjects (
 );
 GO
 
+CREATE TABLE dbo.Teachers (
+    Id       INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Teachers PRIMARY KEY,
+    FullName NVARCHAR(100) NOT NULL,
+    Position NVARCHAR(100) NULL
+);
+GO
+
+CREATE TABLE dbo.AcademicPeriods (
+    Id        INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_AcademicPeriods PRIMARY KEY,
+    Name      NVARCHAR(50) NOT NULL CONSTRAINT UQ_AcademicPeriods_Name UNIQUE,
+    StartDate DATE NOT NULL,
+    EndDate   DATE NOT NULL,
+    CONSTRAINT CK_AcademicPeriods_Dates CHECK (EndDate > StartDate)
+);
+GO
+
 CREATE TABLE dbo.Grades (
     Id         INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Grades PRIMARY KEY,
     StudentId  INT NOT NULL,

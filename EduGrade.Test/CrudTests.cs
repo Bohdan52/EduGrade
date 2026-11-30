@@ -18,6 +18,12 @@ namespace EduGrade.Tests
         private readonly List<int> _groupIds = new();
         private readonly List<int> _subjectIds = new();
         private readonly List<int> _studentIds = new();
+        private readonly TeacherRepository _teachers = new();
+        private readonly AcademicPeriodRepository _periods = new();
+        private readonly List<int> _teacherIds = new();
+        private readonly List<int> _periodIds = new();
+
+       
 
         // ---------- допоміжні методи ----------
 
@@ -46,12 +52,28 @@ namespace EduGrade.Tests
             return id;
         }
 
+        private int NewTeacher()
+        {
+            int id = _teachers.Add(NextName("Teacher"), "доцент");
+            _teacherIds.Add(id);
+            return id;
+        }
+
+        private int NewPeriod()
+        {
+            int id = _periods.Add(NextName("P"), new DateTime(2030, 9, 1), new DateTime(2031, 1, 31));
+            _periodIds.Add(id);
+            return id;
+        }
+
         /// <summary>Прибирає тестові дані: спочатку студенти (оцінки видаляються каскадно), потім дисципліни й групи.</summary>
         public void Dispose()
         {
             foreach (var id in _studentIds) _students.DeleteStudent(id);
             foreach (var id in _subjectIds) _subjects.Delete(id);
             foreach (var id in _groupIds) _groups.Delete(id);
+            foreach (var id in _teacherIds) _teachers.Delete(id);
+            foreach (var id in _periodIds) _periods.Delete(id);
         }
 
         // ---------- групи ----------
@@ -264,5 +286,49 @@ namespace EduGrade.Tests
 
             Assert.DoesNotContain(_groups.GetAll(), g => g.Name == groupName);
         }
+        // ---------- викладачі ----------
+
+        [Fact]
+        public void Teacher_Add_Update_Delete()
+        {
+            int id = NewTeacher();
+            Assert.Contains(_teachers.GetAll(), t => t.Id == id);
+
+            string newName = NextName("Updated");
+            _teachers.Update(id, newName, null);
+            var teacher = _teachers.GetAll().Single(t => t.Id == id);
+            Assert.Equal(newName, teacher.FullName);
+            Assert.Null(teacher.Position);
+
+            _teachers.Delete(id);
+            Assert.DoesNotContain(_teachers.GetAll(), t => t.Id == id);
+        }
+
+        // ---------- семестри ----------
+
+        [Fact]
+        public void Period_Add_Update_Delete()
+        {
+            int id = NewPeriod();
+            Assert.Contains(_periods.GetAll(), p => p.Id == id);
+
+            string newName = NextName("Renamed");
+            _periods.Update(id, newName, new DateTime(2030, 9, 2), new DateTime(2031, 2, 1));
+            var period = _periods.GetAll().Single(p => p.Id == id);
+            Assert.Equal(newName, period.Name);
+            Assert.Equal(new DateTime(2030, 9, 2), period.StartDate);
+            Assert.Equal(new DateTime(2031, 2, 1), period.EndDate);
+
+            _periods.Delete(id);
+            Assert.DoesNotContain(_periods.GetAll(), p => p.Id == id);
+        }
+
+        [Fact]
+        public void Period_EndNotAfterStart_ViolatesCheck()
+        {
+            var ex = Assert.Throws<SqlException>(() =>
+                _periods.Add(NextName("P"), new DateTime(2030, 9, 1), new DateTime(2030, 9, 1)));
+            Assert.Equal(547, ex.Number);
+        }   
     }
 }

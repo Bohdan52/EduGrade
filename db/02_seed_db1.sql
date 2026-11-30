@@ -14,3 +14,11 @@ INSERT INTO dbo.Grades (StudentId, SubjectId, GradeValue) VALUES
 (1, 2, 92),
 (3, 1, 100);
 GO
+
+INSERT INTO dbo.Teachers (FullName, Position) VALUES
+(N'Коваленко Ольга Петрівна', N'доцент'),
+(N'Мельник Андрій Васильович', N'старший викладач');
+
+INSERT INTO dbo.AcademicPeriods (Name, StartDate, EndDate) VALUES
+(N'2026/2027, 1 семестр', '2026-09-01', '2027-01-31'),
+(N'2026/2027, 2 семестр', '2027-02-01', '2027-06-30');

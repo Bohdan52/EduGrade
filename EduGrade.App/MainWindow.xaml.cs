@@ -12,6 +12,8 @@ namespace EduGrade.App
         private readonly StudentGroupRepository _groups = new();
         private readonly GradeRepository _grades = new();
         private readonly SubjectRepository _subjects = new();
+        private readonly TeacherRepository _teachers = new();
+        private readonly AcademicPeriodRepository _periods = new();
 
         public MainWindow()
         {
@@ -21,6 +23,9 @@ namespace EduGrade.App
                 LoadGroups();
                 LoadSubjects();
                 LoadStudents();
+                LoadTeachers();
+                LoadPeriods();
+
             }
             catch (SqlException ex)
             {
@@ -44,6 +49,114 @@ namespace EduGrade.App
         private void LoadStudents()
         {
             StudentsGrid.ItemsSource = _students.GetAllStudents();
+        }
+        private void LoadTeachers() => TeachersGrid.ItemsSource = _teachers.GetAll();
+        private void LoadPeriods() => PeriodsGrid.ItemsSource = _periods.GetAll();
+
+        private void AddTeacher_Click(object sender, RoutedEventArgs e)
+        {
+            string fullName = TeacherNameTextBox.Text.Trim();
+            string position = TeacherPositionTextBox.Text.Trim();
+            if (fullName.Length == 0)
+            {
+                MessageBox.Show("Введіть ПІБ викладача!");
+                return;
+            }
+
+            try
+            {
+                _teachers.Add(fullName, position.Length == 0 ? null : position);
+                TeacherNameTextBox.Clear();
+                TeacherPositionTextBox.Clear();
+                LoadTeachers();
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show("Помилка БД: " + ex.Message);
+            }
+        }
+
+        private void DeleteTeacher_Click(object sender, RoutedEventArgs e)
+        {
+            if (TeachersGrid.SelectedItem is not Teacher teacher)
+            {
+                MessageBox.Show("Виберіть викладача в таблиці!");
+                return;
+            }
+
+            try
+            {
+                _teachers.Delete(teacher.Id);
+                LoadTeachers();
+            }
+            catch (SqlException ex) when (ex.Number == 547)
+            {
+                MessageBox.Show("Не можна видалити: до викладача прив'язані інші записи.");
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show("Помилка БД: " + ex.Message);
+            }
+        }
+
+        private void AddPeriod_Click(object sender, RoutedEventArgs e)
+        {
+            string name = PeriodNameTextBox.Text.Trim();
+            if (name.Length == 0)
+            {
+                MessageBox.Show("Введіть назву семестру!");
+                return;
+            }
+            if (PeriodStartPicker.SelectedDate is not DateTime start || PeriodEndPicker.SelectedDate is not DateTime end)
+            {
+                MessageBox.Show("Вкажіть дати початку й кінця!");
+                return;
+            }
+            if (end <= start)
+            {
+                MessageBox.Show("Дата кінця має бути пізніше за дату початку!");
+                return;
+            }
+
+            try
+            {
+                _periods.Add(name, start, end);
+                PeriodNameTextBox.Clear();
+                PeriodStartPicker.SelectedDate = null;
+                PeriodEndPicker.SelectedDate = null;
+                LoadPeriods();
+            }
+            catch (SqlException ex) when (ex.Number is 2627 or 2601)
+            {
+                MessageBox.Show("Семестр з такою назвою вже існує!");
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show("Помилка БД: " + ex.Message);
+            }
+        }
+
+        private void DeletePeriod_Click(object sender, RoutedEventArgs e)
+        {
+            if (PeriodsGrid.SelectedItem is not AcademicPeriod period)
+            {
+                MessageBox.Show("Виберіть семестр у таблиці!");
+                return;
+            }
+
+            try
+            {
+                _periods.Delete(period.Id);
+                LoadPeriods();
+            }
+            catch (SqlException ex) when (ex.Number == 547)
+            {
+                MessageBox.Show("Не можна видалити: до семестру прив'язані інші записи.");
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show("Помилка БД: " + ex.Message);
+            }
         }
 
         private void AddGroup_Click(object sender, RoutedEventArgs e)
