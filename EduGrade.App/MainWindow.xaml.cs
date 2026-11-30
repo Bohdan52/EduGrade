@@ -14,6 +14,7 @@ namespace EduGrade.App
         private readonly SubjectRepository _subjects = new();
         private readonly TeacherRepository _teachers = new();
         private readonly AcademicPeriodRepository _periods = new();
+        private readonly CourseAssignmentRepository _assignments = new();
 
         public MainWindow()
         {
@@ -378,6 +379,84 @@ namespace EduGrade.App
             catch (SqlException ex) when (ex.Number is 2627 or 2601)
             {
                 MessageBox.Show("Така група вже існує!");
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show("Помилка БД: " + ex.Message);
+            }
+        }
+        private void MainTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (e.OriginalSource != MainTabs) return;
+
+            if (MainTabs.SelectedItem == AssignmentsTab)
+                LoadAssignmentsTab();
+        }
+
+        private void LoadAssignmentsTab()
+        {
+            try
+            {
+                AssignGroupCombo.ItemsSource = _groups.GetAll();
+                AssignSubjectCombo.ItemsSource = _subjects.GetAll();
+                AssignTeacherCombo.ItemsSource = _teachers.GetAll();
+                AssignPeriodCombo.ItemsSource = _periods.GetAll();
+                AssignGroupCombo.SelectedIndex = 0;
+                AssignSubjectCombo.SelectedIndex = 0;
+                AssignTeacherCombo.SelectedIndex = 0;
+                AssignPeriodCombo.SelectedIndex = 0;
+                AssignmentsGrid.ItemsSource = _assignments.GetAll();
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show("Помилка БД: " + ex.Message);
+            }
+        }
+
+        private void AddAssignment_Click(object sender, RoutedEventArgs e)
+        {
+            if (AssignGroupCombo.SelectedValue is not int groupId ||
+                AssignSubjectCombo.SelectedValue is not int subjectId ||
+                AssignTeacherCombo.SelectedValue is not int teacherId ||
+                AssignPeriodCombo.SelectedValue is not int periodId)
+            {
+                MessageBox.Show("Виберіть групу, дисципліну, викладача та семестр!");
+                return;
+            }
+
+            string controlType = ((ComboBoxItem)AssignControlCombo.SelectedItem).Content.ToString()!;
+
+            try
+            {
+                _assignments.Add(groupId, subjectId, teacherId, periodId, controlType);
+                AssignmentsGrid.ItemsSource = _assignments.GetAll();
+            }
+            catch (SqlException ex) when (ex.Number is 2627 or 2601)
+            {
+                MessageBox.Show("Ця група вже вивчає цю дисципліну в обраному семестрі!");
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show("Помилка БД: " + ex.Message);
+            }
+        }
+
+        private void DeleteAssignment_Click(object sender, RoutedEventArgs e)
+        {
+            if (AssignmentsGrid.SelectedItem is not CourseAssignment assignment)
+            {
+                MessageBox.Show("Виберіть призначення в таблиці!");
+                return;
+            }
+
+            try
+            {
+                _assignments.Delete(assignment.Id);
+                AssignmentsGrid.ItemsSource = _assignments.GetAll();
+            }
+            catch (SqlException ex) when (ex.Number == 547)
+            {
+                MessageBox.Show("Не можна видалити: за цим призначенням уже є заняття.");
             }
             catch (SqlException ex)
             {

@@ -22,3 +22,11 @@ INSERT INTO dbo.Teachers (FullName, Position) VALUES
 INSERT INTO dbo.AcademicPeriods (Name, StartDate, EndDate) VALUES
 (N'2026/2027, 1 семестр', '2026-09-01', '2027-01-31'),
 (N'2026/2027, 2 семестр', '2027-02-01', '2027-06-30');
+
+INSERT INTO dbo.LessonTypes (Name) VALUES
+(N'Лекція'), (N'Практичне заняття'), (N'Лабораторна робота');
+
+INSERT INTO dbo.CourseAssignments (GroupId, SubjectId, TeacherId, PeriodId, ControlType) VALUES
+(1, 1, 1, 1, N'залік'),
+(1, 2, 2, 1, N'іспит'),
+(2, 1, 1, 1, N'залік');

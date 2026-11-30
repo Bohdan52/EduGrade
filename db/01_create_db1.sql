@@ -48,6 +48,28 @@ CREATE TABLE dbo.AcademicPeriods (
 );
 GO
 
+CREATE TABLE dbo.LessonTypes (
+    Id   INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_LessonTypes PRIMARY KEY,
+    Name NVARCHAR(50) NOT NULL CONSTRAINT UQ_LessonTypes_Name UNIQUE
+);
+GO
+
+CREATE TABLE dbo.CourseAssignments (
+    Id          INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_CourseAssignments PRIMARY KEY,
+    GroupId     INT NOT NULL,
+    SubjectId   INT NOT NULL,
+    TeacherId   INT NOT NULL,
+    PeriodId    INT NOT NULL,
+    ControlType NVARCHAR(10) NOT NULL,
+    CONSTRAINT FK_CourseAssignments_Groups   FOREIGN KEY (GroupId)   REFERENCES dbo.StudentGroups(Id),
+    CONSTRAINT FK_CourseAssignments_Subjects FOREIGN KEY (SubjectId) REFERENCES dbo.Subjects(Id),
+    CONSTRAINT FK_CourseAssignments_Teachers FOREIGN KEY (TeacherId) REFERENCES dbo.Teachers(Id),
+    CONSTRAINT FK_CourseAssignments_Periods  FOREIGN KEY (PeriodId)  REFERENCES dbo.AcademicPeriods(Id),
+    CONSTRAINT UQ_CourseAssignments UNIQUE (GroupId, SubjectId, PeriodId),
+    CONSTRAINT CK_CourseAssignments_Control CHECK (ControlType IN (N'залік', N'іспит'))
+);
+GO
+
 CREATE TABLE dbo.Grades (
     Id         INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Grades PRIMARY KEY,
     StudentId  INT NOT NULL,

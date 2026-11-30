@@ -22,8 +22,12 @@ namespace EduGrade.Tests
         private readonly AcademicPeriodRepository _periods = new();
         private readonly List<int> _teacherIds = new();
         private readonly List<int> _periodIds = new();
+        private readonly LessonTypeRepository _lessonTypes = new();
+        private readonly CourseAssignmentRepository _assignments = new();
+        private readonly List<int> _lessonTypeIds = new();
+        private readonly List<int> _assignmentIds = new();
 
-       
+
 
         // ---------- допоміжні методи ----------
 
@@ -65,11 +69,26 @@ namespace EduGrade.Tests
             _periodIds.Add(id);
             return id;
         }
+        private int NewLessonType()
+        {
+            int id = _lessonTypes.Add(NextName("LT"));
+            _lessonTypeIds.Add(id);
+            return id;
+        }
+
+        private int NewAssignment(string controlType = "залік")
+        {
+            int id = _assignments.Add(NewGroup(), NewSubject(), NewTeacher(), NewPeriod(), controlType);
+            _assignmentIds.Add(id);
+            return id;
+        }
 
         /// <summary>Прибирає тестові дані: спочатку студенти (оцінки видаляються каскадно), потім дисципліни й групи.</summary>
         public void Dispose()
         {
+            foreach (var id in _assignmentIds) _assignments.Delete(id);
             foreach (var id in _studentIds) _students.DeleteStudent(id);
+            foreach (var id in _lessonTypeIds) _lessonTypes.Delete(id);
             foreach (var id in _subjectIds) _subjects.Delete(id);
             foreach (var id in _groupIds) _groups.Delete(id);
             foreach (var id in _teacherIds) _teachers.Delete(id);
@@ -329,6 +348,79 @@ namespace EduGrade.Tests
             var ex = Assert.Throws<SqlException>(() =>
                 _periods.Add(NextName("P"), new DateTime(2030, 9, 1), new DateTime(2030, 9, 1)));
             Assert.Equal(547, ex.Number);
-        }   
+        }
+        // ---------- типи занять ----------
+
+        [Fact]
+        public void LessonType_Add_Update_Delete()
+        {
+            int id = NewLessonType();
+            Assert.Contains(_lessonTypes.GetAll(), t => t.Id == id);
+
+            string newName = NextName("Renamed");
+            _lessonTypes.Update(id, newName);
+            Assert.Equal(newName, _lessonTypes.GetAll().Single(t => t.Id == id).Name);
+
+            _lessonTypes.Delete(id);
+            Assert.DoesNotContain(_lessonTypes.GetAll(), t => t.Id == id);
+        }
+
+        // ---------- призначення викладання ----------
+
+        [Fact]
+        public void Assignment_Add_Update_Delete()
+        {
+            int id = NewAssignment("залік");
+            var created = _assignments.GetAll().Single(a => a.Id == id);
+            Assert.Equal("залік", created.ControlType);
+
+            int newGroup = NewGroup();
+            int newSubject = NewSubject();
+            int newTeacher = NewTeacher();
+            int newPeriod = NewPeriod();
+            _assignments.Update(id, newGroup, newSubject, newTeacher, newPeriod, "іспит");
+
+            var updated = _assignments.GetAll().Single(a => a.Id == id);
+            Assert.Equal(newGroup, updated.GroupId);
+            Assert.Equal(newSubject, updated.SubjectId);
+            Assert.Equal(newTeacher, updated.TeacherId);
+            Assert.Equal(newPeriod, updated.PeriodId);
+            Assert.Equal("іспит", updated.ControlType);
+
+            _assignments.Delete(id);
+            Assert.DoesNotContain(_assignments.GetAll(), a => a.Id == id);
+        }
+
+        [Fact]
+        public void Assignment_SameGroupSubjectPeriod_ViolatesUnique()
+        {
+            int groupId = NewGroup();
+            int subjectId = NewSubject();
+            int periodId = NewPeriod();
+
+            _assignmentIds.Add(_assignments.Add(groupId, subjectId, NewTeacher(), periodId, "залік"));
+
+            var ex = Assert.Throws<SqlException>(() =>
+                _assignments.Add(groupId, subjectId, NewTeacher(), periodId, "іспит"));
+            Assert.True(ex.Number is 2627 or 2601);
+        }
+
+        [Fact]
+        public void Assignment_InvalidControlType_ViolatesCheck()
+        {
+            var ex = Assert.Throws<SqlException>(() =>
+                _assignments.Add(NewGroup(), NewSubject(), NewTeacher(), NewPeriod(), "екзамен"));
+            Assert.Equal(547, ex.Number);
+        }
+
+        [Fact]
+        public void Assignment_BlocksDeletingGroup()
+        {
+            int assignmentId = NewAssignment();
+            int groupId = _assignments.GetAll().Single(a => a.Id == assignmentId).GroupId;
+
+            var ex = Assert.Throws<SqlException>(() => _groups.Delete(groupId));
+            Assert.Equal(547, ex.Number);
+        }
     }
 }
