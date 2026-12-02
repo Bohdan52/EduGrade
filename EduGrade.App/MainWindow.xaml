@@ -136,46 +136,17 @@
                     </GroupBox>
 
                     <!-- Права частина: оцінки -->
-                    <GroupBox Grid.Column="2" Header="Оцінки вибраного студента">
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="*"/>
-                            </Grid.RowDefinitions>
-
-                            <Grid Grid.Row="0" Margin="0,0,0,10">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-
-                                <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource Label}" Text="Дисципліна:"/>
-                                <ComboBox Grid.Row="0" Grid.Column="1" x:Name="SubjectComboBox" Margin="0,0,0,8"
-                                          DisplayMemberPath="Name" SelectedValuePath="Id"/>
-
-                                <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource Label}" Text="Оцінка:"/>
-                                <TextBox Grid.Row="1" Grid.Column="1" x:Name="GradeValueTextBox" Width="80"
-                                         HorizontalAlignment="Left" Margin="0,0,0,8"/>
-
-                                <WrapPanel Grid.Row="2" Grid.Column="1">
-                                    <Button Content="Поставити оцінку" Click="AddGrade_Click"/>
-                                    <Button Content="Видалити оцінку" Click="DeleteGrade_Click"
-                                            Style="{StaticResource DangerButton}"/>
-                                </WrapPanel>
-                            </Grid>
-
-                            <DataGrid Grid.Row="1" x:Name="GradesGrid" AutoGenerateColumns="False" IsReadOnly="True">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Дисципліна" Binding="{Binding SubjectName}" Width="2*"/>
-                                    <DataGridTextColumn Header="Оцінка" Binding="{Binding GradeValue}" Width="*"/>
-                                </DataGrid.Columns>
-                            </DataGrid>
-                        </Grid>
+                    <!-- Права частина: успішність студента (лише перегляд) -->
+                    <GroupBox Grid.Column="2" Header="Успішність вибраного студента">
+                        <DataGrid x:Name="GradesGrid" AutoGenerateColumns="False" IsReadOnly="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Дата" Binding="{Binding LessonDate, StringFormat=dd.MM.yyyy}" Width="90"/>
+                                <DataGridTextColumn Header="Дисципліна" Binding="{Binding SubjectName}" Width="1.5*"/>
+                                <DataGridTextColumn Header="Тип" Binding="{Binding LessonTypeName}" Width="*"/>
+                                <DataGridCheckBoxColumn Header="Присутній" Binding="{Binding IsPresent, Mode=OneWay}" Width="85"/>
+                                <DataGridTextColumn Header="Оцінка" Binding="{Binding GradeValue}" Width="70"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
                     </GroupBox>
                 </Grid>
             </Grid>
@@ -343,6 +314,70 @@
                         </DataGrid.Columns>
                     </DataGrid>
                 </GroupBox>
+            </Grid>
+        </TabItem>
+        <TabItem x:Name="JournalTab" Header="Журнал">
+            <Grid Margin="14">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <GroupBox Grid.Row="0" Header="Призначення" Margin="0,0,0,12">
+                    <ComboBox x:Name="JournalAssignmentCombo" DisplayMemberPath="DisplayText" SelectedValuePath="Id"
+                          SelectionChanged="JournalAssignmentCombo_SelectionChanged"/>
+                </GroupBox>
+
+                <GroupBox Grid.Row="1" Header="Нове заняття" Margin="0,0,0,12">
+                    <WrapPanel>
+                        <TextBlock Style="{StaticResource Label}" Text="Дата:"/>
+                        <DatePicker x:Name="LessonDatePicker" Width="140" Margin="0,0,16,0"/>
+                        <TextBlock Style="{StaticResource Label}" Text="Тип:"/>
+                        <ComboBox x:Name="LessonTypeCombo" Width="190" Margin="0,0,16,0"
+                              DisplayMemberPath="Name" SelectedValuePath="Id"/>
+                        <TextBlock Style="{StaticResource Label}" Text="Тема:"/>
+                        <TextBox x:Name="LessonTopicTextBox" Width="260" Margin="0,0,16,0"/>
+                        <Button Content="Створити заняття" Click="CreateLesson_Click"/>
+                        <Button Content="Видалити заняття" Click="DeleteLesson_Click"
+                            Style="{StaticResource DangerButton}"/>
+                    </WrapPanel>
+                </GroupBox>
+
+                <Grid Grid.Row="2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="1.5*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <GroupBox Grid.Column="0" Header="Заняття">
+                        <DataGrid x:Name="LessonsGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                              SelectionChanged="LessonsGrid_SelectionChanged">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Дата" Binding="{Binding LessonDate, StringFormat=dd.MM.yyyy}" Width="90"/>
+                                <DataGridTextColumn Header="Тип" Binding="{Binding TypeName}" Width="*"/>
+                                <DataGridTextColumn Header="Тема" Binding="{Binding Topic}" Width="1.5*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </GroupBox>
+
+                    <GroupBox Grid.Column="2" Header="Журнал вибраного заняття (відвідуваність і оцінки)">
+                        <DataGrid x:Name="EntriesGrid" AutoGenerateColumns="False" CanUserDeleteRows="False">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Студент" Binding="{Binding StudentName}" IsReadOnly="True" Width="2*"/>
+                                <DataGridCheckBoxColumn Header="Присутній" Binding="{Binding IsPresent, UpdateSourceTrigger=PropertyChanged}" Width="90"/>
+                                <DataGridTextColumn Header="Оцінка (0-100)" Binding="{Binding GradeText, UpdateSourceTrigger=LostFocus}" Width="115"/>
+                                <DataGridTextColumn Header="Коментар" Binding="{Binding Comment}" Width="*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </GroupBox>
+                </Grid>
+
+                <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,12,0,0">
+                    <Button Content="Зберегти журнал" Click="SaveJournal_Click"/>
+                </StackPanel>
             </Grid>
         </TabItem>
 

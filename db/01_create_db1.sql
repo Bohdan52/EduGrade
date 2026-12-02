@@ -70,40 +70,70 @@ CREATE TABLE dbo.CourseAssignments (
 );
 GO
 
-CREATE TABLE dbo.Grades (
-    Id         INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Grades PRIMARY KEY,
-    StudentId  INT NOT NULL,
-    SubjectId  INT NOT NULL,
-    GradeValue INT NOT NULL,
-    CONSTRAINT FK_Grades_Students FOREIGN KEY (StudentId)
-        REFERENCES dbo.Students(Id) ON DELETE CASCADE,
-    CONSTRAINT FK_Grades_Subjects FOREIGN KEY (SubjectId)
-        REFERENCES dbo.Subjects(Id),
-    CONSTRAINT CK_Grades_Value CHECK (GradeValue BETWEEN 0 AND 100)
+CREATE TABLE dbo.Lessons (
+    Id           INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Lessons PRIMARY KEY,
+    AssignmentId INT NOT NULL,
+    LessonTypeId INT NOT NULL,
+    LessonDate   DATE NOT NULL,
+    Topic        NVARCHAR(200) NULL,
+    CONSTRAINT FK_Lessons_Assignments FOREIGN KEY (AssignmentId) REFERENCES dbo.CourseAssignments(Id),
+    CONSTRAINT FK_Lessons_LessonTypes FOREIGN KEY (LessonTypeId) REFERENCES dbo.LessonTypes(Id)
 );
 GO
 
-CREATE OR ALTER PROCEDURE dbo.sp_AddGrade
-    @StudentId  INT,
-    @SubjectId  INT,
-    @GradeValue INT
+CREATE TABLE dbo.JournalEntries (
+    Id         INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_JournalEntries PRIMARY KEY,
+    LessonId   INT NOT NULL,
+    StudentId  INT NOT NULL,
+    IsPresent  BIT NOT NULL CONSTRAINT DF_JournalEntries_IsPresent DEFAULT 1,
+    GradeValue INT NULL,
+    Comment    NVARCHAR(200) NULL,
+    CONSTRAINT FK_JournalEntries_Lessons  FOREIGN KEY (LessonId)  REFERENCES dbo.Lessons(Id)  ON DELETE CASCADE,
+    CONSTRAINT FK_JournalEntries_Students FOREIGN KEY (StudentId) REFERENCES dbo.Students(Id) ON DELETE CASCADE,
+    CONSTRAINT UQ_JournalEntries UNIQUE (LessonId, StudentId),
+    CONSTRAINT CK_JournalEntries_Grade CHECK (GradeValue BETWEEN 0 AND 100),
+    CONSTRAINT CK_JournalEntries_PresentGrade CHECK (IsPresent = 1 OR GradeValue IS NULL)
+);
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_CreateLessonWithJournal
+    @AssignmentId INT,
+    @LessonTypeId INT,
+    @LessonDate   DATE,
+    @Topic        NVARCHAR(200) = NULL,
+    @LessonId     INT OUTPUT
 AS
 BEGIN
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.Students WHERE Id = @StudentId)
-    BEGIN
-        RAISERROR(N'Студента з таким ID не існує!', 16, 1);
-        RETURN;
-    END
-    IF NOT EXISTS (SELECT 1 FROM dbo.Subjects WHERE Id = @SubjectId)
-    BEGIN
-        RAISERROR(N'Дисципліни з таким ID не існує!', 16, 1);
-        RETURN;
-    END
+    BEGIN TRY
+        IF NOT EXISTS (SELECT 1
+                       FROM dbo.CourseAssignments ca
+                       JOIN dbo.AcademicPeriods p ON p.Id = ca.PeriodId
+                       WHERE ca.Id = @AssignmentId
+                         AND @LessonDate BETWEEN p.StartDate AND p.EndDate)
+            THROW 50001, N'Призначення не існує або дата заняття виходить за межі семестру!', 1;
 
-    INSERT INTO dbo.Grades (StudentId, SubjectId, GradeValue)
-    VALUES (@StudentId, @SubjectId, @GradeValue);
+        BEGIN TRANSACTION;
+
+        INSERT INTO dbo.Lessons (AssignmentId, LessonTypeId, LessonDate, Topic)
+        VALUES (@AssignmentId, @LessonTypeId, @LessonDate, @Topic);
+        SET @LessonId = SCOPE_IDENTITY();
+
+        -- порожні рядки журналу для всіх студентів групи призначення
+        INSERT INTO dbo.JournalEntries (LessonId, StudentId)
+        SELECT @LessonId, s.Id
+        FROM dbo.CourseAssignments ca
+        JOIN dbo.Students s ON s.GroupId = ca.GroupId
+        WHERE ca.Id = @AssignmentId;
+
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
 END
 GO
 

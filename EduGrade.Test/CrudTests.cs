@@ -10,7 +10,6 @@ namespace EduGrade.Tests
         private readonly StudentGroupRepository _groups = new();
         private readonly StudentRepository _students = new();
         private readonly SubjectRepository _subjects = new();
-        private readonly GradeRepository _grades = new();
 
         private readonly string _tag = Guid.NewGuid().ToString("N")[..8];
         private int _counter;
@@ -26,6 +25,9 @@ namespace EduGrade.Tests
         private readonly CourseAssignmentRepository _assignments = new();
         private readonly List<int> _lessonTypeIds = new();
         private readonly List<int> _assignmentIds = new();
+        private readonly LessonRepository _lessons = new();
+        private readonly JournalEntryRepository _journal = new();
+        private readonly List<int> _lessonIds = new();
 
 
 
@@ -82,10 +84,26 @@ namespace EduGrade.Tests
             _assignmentIds.Add(id);
             return id;
         }
+        private (int AssignmentId, int GroupId, List<int> StudentIds) NewJournalSetup(int studentCount = 2)
+        {
+            int groupId = NewGroup();
+            var studentIds = Enumerable.Range(0, studentCount).Select(_ => NewStudent(groupId)).ToList();
+            int assignmentId = _assignments.Add(groupId, NewSubject(), NewTeacher(), NewPeriod(), "залік");
+            _assignmentIds.Add(assignmentId);
+            return (assignmentId, groupId, studentIds);
+        }
+
+        private int NewLesson(int assignmentId)
+        {
+            int id = _lessons.CreateWithJournal(assignmentId, NewLessonType(), new DateTime(2030, 10, 1), "Тема");
+            _lessonIds.Add(id);
+            return id;
+        }
 
         /// <summary>Прибирає тестові дані: спочатку студенти (оцінки видаляються каскадно), потім дисципліни й групи.</summary>
         public void Dispose()
         {
+            foreach (var id in _lessonIds) _lessons.Delete(id);
             foreach (var id in _assignmentIds) _assignments.Delete(id);
             foreach (var id in _studentIds) _students.DeleteStudent(id);
             foreach (var id in _lessonTypeIds) _lessonTypes.Delete(id);
@@ -147,17 +165,6 @@ namespace EduGrade.Tests
             Assert.DoesNotContain(_subjects.GetAll(), s => s.Id == id);
         }
 
-        [Fact]
-        public void Subject_WithGrades_CannotBeDeleted()
-        {
-            int studentId = NewStudent(NewGroup());
-            int subjectId = NewSubject();
-            _grades.AddGrade(studentId, subjectId, 90);
-
-            var ex = Assert.Throws<SqlException>(() => _subjects.Delete(subjectId));
-            Assert.Equal(547, ex.Number);
-        }
-
         // ---------- студенти ----------
 
         [Fact]
@@ -185,86 +192,6 @@ namespace EduGrade.Tests
             Assert.Equal(547, ex.Number);
         }
 
-        [Fact]
-        public void Student_Delete_RemovesGradesCascade()
-        {
-            int studentId = NewStudent(NewGroup());
-            int subjectId = NewSubject();
-            _grades.AddGrade(studentId, subjectId, 80);
-            Assert.Single(_grades.GetGradesByStudent(studentId));
-
-            _students.DeleteStudent(studentId);
-
-            Assert.Empty(_grades.GetGradesByStudent(studentId));
-        }
-
-        // ---------- оцінки ----------
-
-        [Fact]
-        public void Grade_Add_Update_Delete()
-        {
-            int studentId = NewStudent(NewGroup());
-            int subjectA = NewSubject();
-            int subjectB = NewSubject();
-
-            _grades.AddGrade(studentId, subjectA, 70);
-            Grade grade = _grades.GetGradesByStudent(studentId).Single();
-            Assert.Equal(subjectA, grade.SubjectId);
-            Assert.Equal(70, grade.GradeValue);
-
-            _grades.UpdateGrade(grade.Id, subjectB, 95);
-            grade = _grades.GetGradesByStudent(studentId).Single();
-            Assert.Equal(subjectB, grade.SubjectId);
-            Assert.Equal(95, grade.GradeValue);
-
-            _grades.DeleteGrade(grade.Id);
-            Assert.Empty(_grades.GetGradesByStudent(studentId));
-        }
-
-        [Theory]
-        [InlineData(-1)]
-        [InlineData(101)]
-        public void Grade_OutOfRange_ViolatesCheck(int value)
-        {
-            int studentId = NewStudent(NewGroup());
-            int subjectId = NewSubject();
-
-            var ex = Assert.Throws<SqlException>(() => _grades.AddGrade(studentId, subjectId, value));
-            Assert.Equal(547, ex.Number); 
-        }
-
-        [Theory]
-        [InlineData(0)]
-        [InlineData(100)]
-        public void Grade_Boundaries_AreAccepted(int value)
-        {
-            int studentId = NewStudent(NewGroup());
-            int subjectId = NewSubject();
-
-            _grades.AddGrade(studentId, subjectId, value);
-
-            Assert.Equal(value, _grades.GetGradesByStudent(studentId).Single().GradeValue);
-        }
-
-        // ---------- збережена процедура ----------
-
-        [Fact]
-        public void AddGrade_UnknownStudent_RaisesError()
-        {
-            int subjectId = NewSubject();
-
-            var ex = Assert.Throws<SqlException>(() => _grades.AddGrade(-1, subjectId, 50));
-            Assert.Contains("Студента", ex.Message);
-        }
-
-        [Fact]
-        public void AddGrade_UnknownSubject_RaisesError()
-        {
-            int studentId = NewStudent(NewGroup());
-
-            var ex = Assert.Throws<SqlException>(() => _grades.AddGrade(studentId, -1, 50));
-            Assert.Contains("Дисципліни", ex.Message);
-        }
         // ---------- процедура на дві таблиці ----------
 
         [Fact]
@@ -421,6 +348,196 @@ namespace EduGrade.Tests
 
             var ex = Assert.Throws<SqlException>(() => _groups.Delete(groupId));
             Assert.Equal(547, ex.Number);
+        }
+        [Fact]
+        public void Subject_UsedInAssignment_CannotBeDeleted()
+        {
+            int assignmentId = NewAssignment();
+            int subjectId = _assignments.GetAll().Single(a => a.Id == assignmentId).SubjectId;
+
+            var ex = Assert.Throws<SqlException>(() => _subjects.Delete(subjectId));
+            Assert.Equal(547, ex.Number);
+        }
+
+        // ---------- заняття ----------
+
+        [Fact]
+        public void Lesson_Create_MakesJournalRowForEveryStudentOfGroup()
+        {
+            var setup = NewJournalSetup(studentCount: 3);
+
+            int lessonId = NewLesson(setup.AssignmentId);
+
+            var entries = _journal.GetByLesson(lessonId);
+            Assert.Equal(3, entries.Count);
+            Assert.All(entries, j => Assert.True(j.IsPresent));
+            Assert.All(entries, j => Assert.Null(j.GradeValue));
+            Assert.Equal(setup.StudentIds.OrderBy(x => x), entries.Select(j => j.StudentId).OrderBy(x => x));
+        }
+
+        [Fact]
+        public void Lesson_Create_DateOutsidePeriod_CreatesNothing()
+        {
+            var setup = NewJournalSetup();
+
+            var ex = Assert.Throws<SqlException>(() =>
+                _lessons.CreateWithJournal(setup.AssignmentId, NewLessonType(), new DateTime(2040, 1, 1), null));
+
+            Assert.Equal(50001, ex.Number);
+            Assert.Empty(_lessons.GetByAssignment(setup.AssignmentId));
+        }
+
+        [Fact]
+        public void Lesson_Update_And_Delete_RemovesJournalRows()
+        {
+            var setup = NewJournalSetup();
+            int lessonId = NewLesson(setup.AssignmentId);
+
+            int newType = NewLessonType();
+            _lessons.Update(lessonId, newType, new DateTime(2030, 11, 5), null);
+            var lesson = _lessons.GetByAssignment(setup.AssignmentId).Single();
+            Assert.Equal(newType, lesson.LessonTypeId);
+            Assert.Equal(new DateTime(2030, 11, 5), lesson.LessonDate);
+            Assert.Null(lesson.Topic);
+
+            _lessons.Delete(lessonId);
+            Assert.Empty(_lessons.GetByAssignment(setup.AssignmentId));
+            Assert.Empty(_journal.GetByLesson(lessonId));   // рядки журналу видалені каскадно
+        }
+
+        [Fact]
+        public void Assignment_WithLessons_CannotBeDeleted()
+        {
+            var setup = NewJournalSetup();
+            NewLesson(setup.AssignmentId);
+
+            var ex = Assert.Throws<SqlException>(() => _assignments.Delete(setup.AssignmentId));
+            Assert.Equal(547, ex.Number);
+        }
+
+        // ---------- журнал ----------
+
+        [Fact]
+        public void Journal_Update_SavesAttendanceGradeAndComment()
+        {
+            var setup = NewJournalSetup();
+            int lessonId = NewLesson(setup.AssignmentId);
+            var entries = _journal.GetByLesson(lessonId);
+
+            _journal.Update(entries[0].Id, true, 95, "Відмінно");
+            _journal.Update(entries[1].Id, false, null, "Хворіє");
+
+            var saved = _journal.GetByLesson(lessonId).ToDictionary(j => j.Id);
+            Assert.Equal(95, saved[entries[0].Id].GradeValue);
+            Assert.Equal("Відмінно", saved[entries[0].Id].Comment);
+            Assert.False(saved[entries[1].Id].IsPresent);
+            Assert.Null(saved[entries[1].Id].GradeValue);
+        }
+
+        [Fact]
+        public void Journal_AbsentStudentWithGrade_ViolatesCheck()
+        {
+            var setup = NewJournalSetup();
+            var entry = _journal.GetByLesson(NewLesson(setup.AssignmentId))[0];
+
+            var ex = Assert.Throws<SqlException>(() => _journal.Update(entry.Id, false, 80, null));
+            Assert.Equal(547, ex.Number);
+        }
+
+        [Theory]
+        [InlineData(-1)]
+        [InlineData(101)]
+        public void Journal_GradeOutOfRange_ViolatesCheck(int value)
+        {
+            var setup = NewJournalSetup();
+            var entry = _journal.GetByLesson(NewLesson(setup.AssignmentId))[0];
+
+            var ex = Assert.Throws<SqlException>(() => _journal.Update(entry.Id, true, value, null));
+            Assert.Equal(547, ex.Number);
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(100)]
+        public void Journal_GradeBoundaries_AreAccepted(int value)
+        {
+            var setup = NewJournalSetup();
+            int lessonId = NewLesson(setup.AssignmentId);
+            var entry = _journal.GetByLesson(lessonId)[0];
+
+            _journal.Update(entry.Id, true, value, null);
+
+            Assert.Equal(value, _journal.GetByLesson(lessonId).Single(j => j.Id == entry.Id).GradeValue);
+        }
+
+        [Fact]
+        public void Journal_UpdateMany_IsAtomic()
+        {
+            var setup = NewJournalSetup();
+            int lessonId = NewLesson(setup.AssignmentId);
+            var entries = _journal.GetByLesson(lessonId);
+
+            var batch = new[]
+            {
+        new JournalEntry { Id = entries[0].Id, IsPresent = true,  GradeValue = 90 },     // коректний
+        new JournalEntry { Id = entries[1].Id, IsPresent = false, GradeValue = 50 }      // порушує CHECK
+    };
+
+            Assert.Throws<SqlException>(() => _journal.UpdateMany(batch));
+
+            // перший рядок теж не збережений
+            Assert.Null(_journal.GetByLesson(lessonId).Single(j => j.Id == entries[0].Id).GradeValue);
+        }
+
+        [Fact]
+        public void Journal_Add_Delete_ForStudentWhoJoinedLater()
+        {
+            var setup = NewJournalSetup();
+            int lessonId = NewLesson(setup.AssignmentId);
+            int lateStudentId = NewStudent(setup.GroupId);      // з'явився вже після створення заняття
+
+            int entryId = _journal.Add(lessonId, lateStudentId, true, 77, "Пізніше");
+            Assert.Equal(3, _journal.GetByLesson(lessonId).Count);
+
+            _journal.Delete(entryId);
+            Assert.Equal(2, _journal.GetByLesson(lessonId).Count);
+        }
+
+        [Fact]
+        public void Journal_Add_SameStudentTwice_ViolatesUnique()
+        {
+            var setup = NewJournalSetup();
+            int lessonId = NewLesson(setup.AssignmentId);
+
+            var ex = Assert.Throws<SqlException>(() =>
+                _journal.Add(lessonId, setup.StudentIds[0], true, null, null));
+            Assert.True(ex.Number is 2627 or 2601);
+        }
+
+        [Fact]
+        public void Student_Delete_RemovesHisJournalRows()
+        {
+            var setup = NewJournalSetup();
+            int lessonId = NewLesson(setup.AssignmentId);
+
+            _students.DeleteStudent(setup.StudentIds[0]);
+
+            Assert.DoesNotContain(_journal.GetByLesson(lessonId), j => j.StudentId == setup.StudentIds[0]);
+        }
+
+        [Fact]
+        public void Journal_GetByStudent_ReturnsLessonsWithSubjectAndGrade()
+        {
+            var setup = NewJournalSetup();
+            int lessonId = NewLesson(setup.AssignmentId);
+            var entry = _journal.GetByLesson(lessonId).Single(j => j.StudentId == setup.StudentIds[0]);
+            _journal.Update(entry.Id, true, 88, null);
+
+            var record = _journal.GetByStudent(setup.StudentIds[0]).Single();
+
+            Assert.Equal(88, record.GradeValue);
+            Assert.True(record.IsPresent);
+            Assert.Equal(_assignments.GetAll().Single(a => a.Id == setup.AssignmentId).SubjectName, record.SubjectName);
         }
     }
 }
