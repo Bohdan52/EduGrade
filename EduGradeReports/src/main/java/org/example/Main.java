@@ -74,8 +74,8 @@ public class Main {
 
     private static void printUsage() {
         System.out.println("Використання: java -jar EduGradeReports.jar <1|2|3|all> [--no-open]");
-        System.out.println("  1 - Успішність студентів");
-        System.out.println("  2 - Статистика за дисциплінами");
-        System.out.println("  3 - Рейтинг студентів за середнім балом");
+        for (var report : ReportGenerator.REPORTS) {
+            System.out.println("  " + report.number() + " - " + report.title());
+        }
     }
 }

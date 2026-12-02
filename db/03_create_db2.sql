@@ -11,16 +11,35 @@ GO
 USE EduGrade_DB2;
 GO
 
+-- Звіт 3: рейтинг студентів
 CREATE TABLE dbo.Report_StudentPerformance (
-    StudentId    INT PRIMARY KEY,
+    StudentId    INT           NOT NULL CONSTRAINT PK_Report_StudentPerformance PRIMARY KEY,
     FullName     NVARCHAR(100) NOT NULL,
     GroupName    NVARCHAR(50)  NOT NULL,
-    AverageGrade DECIMAL(5,2)  NULL   
+    AverageGrade DECIMAL(5,2)  NULL      -- NULL, якщо в студента ще немає оцінок
 );
+GO
 
-CREATE TABLE dbo.Report_SubjectStats (
-    SubjectName  NVARCHAR(50) PRIMARY KEY,
-    TotalGrades  INT          NOT NULL,
-    AverageGrade DECIMAL(5,2) NOT NULL
+-- Звіт 1: відомість успішності (студент × дисципліна × семестр)
+CREATE TABLE dbo.Report_Gradebook (
+    Id           INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Report_Gradebook PRIMARY KEY,
+    PeriodName   NVARCHAR(50)  NOT NULL,
+    GroupName    NVARCHAR(50)  NOT NULL,
+    SubjectName  NVARCHAR(100) NOT NULL,
+    TeacherName  NVARCHAR(100) NOT NULL,
+    StudentName  NVARCHAR(100) NOT NULL,
+    GradesCount  INT           NOT NULL,
+    AverageGrade DECIMAL(5,2)  NULL
+);
+GO
+
+-- Звіт 2: відвідуваність (студент × семестр)
+CREATE TABLE dbo.Report_Attendance (
+    Id             INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Report_Attendance PRIMARY KEY,
+    PeriodName     NVARCHAR(50)  NOT NULL,
+    GroupName      NVARCHAR(50)  NOT NULL,
+    StudentName    NVARCHAR(100) NOT NULL,
+    TotalLessons   INT           NOT NULL,
+    PresentLessons INT           NOT NULL
 );
 GO

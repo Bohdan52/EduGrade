@@ -20,22 +20,28 @@ final class ReportGenerator {
     record Report(int number, String title, String sql, List<String> headers) {}
 
     static final List<Report> REPORTS = List.of(
-            new Report(1, "Успішність студентів",
-                    "SELECT StudentId, FullName, GroupName, AverageGrade "
-                            + "FROM Report_StudentPerformance ORDER BY GroupName, FullName",
-                    List.of("ID", "ПІБ", "Група", "Середній бал")),
+            new Report(1, "Відомість успішності за дисциплінами",
+                    "SELECT PeriodName, GroupName, SubjectName, TeacherName, StudentName, "
+                            + "GradesCount, AverageGrade "
+                            + "FROM Report_Gradebook "
+                            + "ORDER BY PeriodName, GroupName, SubjectName, StudentName",
+                    List.of("Семестр", "Група", "Дисципліна", "Викладач", "Студент",
+                            "Кількість оцінок", "Середній бал")),
 
-            new Report(2, "Статистика за дисциплінами",
-                    "SELECT SubjectName, TotalGrades, AverageGrade "
-                            + "FROM Report_SubjectStats ORDER BY SubjectName",
-                    List.of("Дисципліна", "Кількість оцінок", "Середній бал")),
+            new Report(2, "Відвідуваність студентів за семестр",
+                    "SELECT PeriodName, GroupName, StudentName, TotalLessons, PresentLessons, "
+                            + "CASE WHEN TotalLessons = 0 THEN NULL "
+                            + "ELSE CAST(100.0 * PresentLessons / TotalLessons AS DECIMAL(5,2)) END "
+                            + "FROM Report_Attendance "
+                            + "ORDER BY PeriodName, GroupName, StudentName",
+                    List.of("Семестр", "Група", "Студент", "Занять", "Був присутній", "Відвідуваність, %")),
 
-            new Report(3, "Рейтинг студентів за середнім балом",
-                    "SELECT ROW_NUMBER() OVER (ORDER BY AverageGrade DESC, FullName) AS Place, "
-                            + "FullName, GroupName, AverageGrade "
+            new Report(3, "Рейтинг студентів групи за середнім балом",
+                    "SELECT ROW_NUMBER() OVER (PARTITION BY GroupName ORDER BY AverageGrade DESC, FullName) AS Place, "
+                            + "GroupName, FullName, AverageGrade "
                             + "FROM Report_StudentPerformance WHERE AverageGrade IS NOT NULL "
-                            + "ORDER BY Place",
-                    List.of("Місце", "ПІБ", "Група", "Середній бал"))
+                            + "ORDER BY GroupName, Place",
+                    List.of("Місце", "Група", "ПІБ", "Середній бал"))
     );
 
 
